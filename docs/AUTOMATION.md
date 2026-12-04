@@ -1,8 +1,9 @@
 # Agile automated validation
 
 The manual `agile-validation.yml` workflow accepts Agile's request UUID, immutable
-commit SHA, `validation` environment and `build` operation. It runs source syntax
-checks and the eleven existing headless Node regression suites with Node 24.19.0.
+commit SHA, `validation` environment and `build` operation. It verifies
+`docs/MANIFEST.sha256`, checks source syntax and runs eleven headless regression
+suites with Node 24.19.0.
 It installs no desktop packages and does not change a live desktop or deploy.
 
 The full local `scripts/check.sh` additionally requires the installed GNOME and

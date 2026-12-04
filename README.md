@@ -1,31 +1,29 @@
 # PanAI Desktop Layout
 
-顶部状态栏与左侧 Dock 的完整 GNOME 桌面定制，已在 Ubuntu 26.04.1、GNOME Shell 50.1、Wayland、Ubuntu Dock 105 上验收。
+PanAI Desktop Layout 为 GNOME 顶栏和 Ubuntu Dock 提供预设布局。默认把时钟移到顶栏左侧，将彩色条置于屏幕中央，并把 Dock 放在屏幕左侧。已验证环境为 Ubuntu 26.04.1、GNOME Shell 50.1、Wayland 和 Ubuntu Dock 105。
+
+[下载最新安装包和 SHA-256 校验文件](https://github.com/opengodai/PanAI-Desktop-Layout/releases/latest)
 
 - 顶部时间靠左，显示日期、星期和秒；工作区指示器位于屏幕中央。
 - 顶部中央为 **81×13px 彩色长条**，12 色、5 秒呼吸循环；点击显示彩色 `PanAI for Arch-GPT`，字母立即向左右散开淡出，无 2 秒停留。
 - 左侧 Dock：按图标数量和可用空间自动缩放（15～52px，以 1px 步长自适应）、紧凑间距、垂直居中、透明底板，应用启动器位于底部。
 - 九色启动器：默认 3×3 全彩图标、无描边；点击以原图标中心展开 231 个不同颜色的太极八卦彩点。全部彩点绘于单张画布，仅动画整体缩放和淡出。
 - Windows 挂载卷可使用红、绿、蓝、黄四色图标。
-- 包含 115 项类型明确的 GSettings 配置、收藏入口、全部自定义图标、安装、当前会话激活和回退工具。
+- 安装包包含 GNOME 扩展、115 项 GSettings 设置、Dock 收藏预设、自定义图标和安装、激活及回退脚本。
 
 ## 一键安装
 
-先将仓库克隆到本地，再运行脚本：
+从上面的发布页下载同一版本的安装包和 `SHA256SUMS`，放在同一目录。以下使用 `v2026.12.4.1` 作为示例，以桌面登录用户运行。
 
 ```bash
-git clone https://github.com/opengodai/PanAI-Desktop-Layout.git
-cd PanAI-Desktop-Layout
+sha256sum -c SHA256SUMS
+tar -xzf PanAI-Desktop-Layout-v2026.12.4.1.tar.gz
+cd PanAI-Desktop-Layout-v2026.12.4.1
+./install.sh --check
 ./install.sh
 ```
 
-脚本只修改当前用户目录与本项目涉及的 GSettings，自动备份并读回配置；保留其他扩展的启用状态。不使用 sudo，不安装软件包，不停止应用或重启桌面。
-
-可先只读检查：
-
-```bash
-./install.sh --check
-```
+如果从 Git 克隆仓库，在仓库根目录运行相同的两条 `install.sh` 命令。安装会备份当前设置，并应用 `config/desktop.json` 中的预设，包括 Dock 收藏列表和本项目管理的扩展启用状态。脚本以普通用户权限运行。
 
 安装需要系统已提供 GNOME Shell 50、Ubuntu Dock，以及带 PyGObject/GIO 的 Python。脚本优先使用 `~/.venvs/ai/bin/python`；其他环境可通过 `PANAI_DESKTOP_LAYOUT_PYTHON` 指定解释器。
 
@@ -63,7 +61,7 @@ await import('file:///absolute/path/to/PanAI-Desktop-Layout/scripts/activate-liv
 ./restore.sh ~/.local/state/PanAI-Desktop-Layout/backups/备份编号
 ```
 
-备份保存在 `$XDG_STATE_HOME/PanAI-Desktop-Layout/backups`（默认 `~/.local/state/PanAI-Desktop-Layout/backups`），回退只恢复本项目涉及的设置、文件和扩展成员关系。运行中已导入的源码存在 GNOME 会话缓存，源码回退和当前画面恢复应分别验证。回退前的源码与配置备份会保留，不包含截图和应用数据。
+备份保存在 `$XDG_STATE_HOME/PanAI-Desktop-Layout/backups`，默认路径为 `~/.local/state/PanAI-Desktop-Layout/backups`。回退恢复选定备份中的项目设置、文件和扩展启用状态。GNOME 会话已缓存的扩展代码会在下次登录时重新加载。
 
 ## 源码与验证
 
@@ -74,26 +72,12 @@ await import('file:///absolute/path/to/PanAI-Desktop-Layout/scripts/activate-liv
 - `tests/`：布局、生命周期、动画清理和安装回退测试。
 
 ```bash
-./install.sh --check
-node tests/lifecycle.cjs
-node tests/screen-center.cjs
-node tests/button-align.cjs
-~/.venvs/ai/bin/python tests/installer.py
+bash scripts/check.sh
 ```
 
 依赖由系统 GNOME/Ubuntu Dock 和已安装应用提供；右侧托盘保持原有应用的原生行为。收藏中的应用仍需已安装，PanCapture 为独立项目。[验收边界](docs/VALIDATION.md)、[来源与依赖](docs/PROVENANCE.md)。
 
-## 名称与兼容性
-
-项目名称为 **PanAI Desktop Layout**，GitHub 仓库为 `opengodai/PanAI-Desktop-Layout`。扩展 UUID 为 `panai-desktop-layout@opengodai.github.io`；项目目录、图标主题及用户备份目录统一为 `PanAI-Desktop-Layout`。
-
-2026-11-07 修复了旧会话扩展实例的问题，并增加会话恢复后的布局校正。回归测试覆盖扩展启停及会话布局重建；当前桌面已实际确认顶部时钟靠左、工作区指示器居中。
-
-## 重启与持久化
-
-安装文件位于当前用户的 GNOME 扩展目录，启用状态与 Dock 设置由 GSettings 持久保存。正常重启或重新登录时会加载相同的最终实现，不需要重复执行临时效果脚本。当前会话应用安装更新时，统一使用 `scripts/activate-live.js`；不再叠加逐项实验补丁。
-
-兼容范围目前为 GNOME Shell 50 / Ubuntu Dock 105。未来 GNOME 大版本升级需要重新验证。自动化覆盖安装回退、资源清理和启停恢复；不会为验证而重启正在工作的桌面。
+当前版本修复了 Dock 预览项销毁后的菜单引用，以及 Shell 退出时的彩条计时器清理。对 Ubuntu Dock 内部接口的兼容性以已验证的 GNOME Shell 50 和 Ubuntu Dock 105 为准。
 
 ## 开源许可证
 

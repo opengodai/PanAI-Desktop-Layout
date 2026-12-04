@@ -37,6 +37,8 @@ jobs:
         with:
           ref: ${{ inputs.panpm_commit_sha }}
           persist-credentials: false
+      - name: Verify repository checksums
+        run: sha256sum --check --quiet --strict docs/MANIFEST.sha256
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: '24.19.0'
@@ -55,5 +57,5 @@ jobs:
           done
       - name: Report validation boundary
         run: |
-          echo 'Passed scope: source syntax and 11 Node regression suites.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Passed scope: repository checksums, source syntax and 11 Node regression suites.' >> "$GITHUB_STEP_SUMMARY"
           echo 'GNOME schema, real-session rendering, installer roundtrip, FPS and reboot persistence are not covered by this hosted job.' >> "$GITHUB_STEP_SUMMARY"

@@ -4,6 +4,7 @@
 set -euo pipefail
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
+sha256sum --check --quiet --strict docs/MANIFEST.sha256
 ./install.sh --check
 bash -n install.sh restore.sh
 for source in extension/*.js scripts/activate-live.js; do

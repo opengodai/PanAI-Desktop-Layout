@@ -25,11 +25,11 @@ export function installRgbIndicator({clickEffect = true} = {}) {
     const gesture=button._clickGesture;
     if(!gesture?.connect)throw new Error('Native workspace click gesture is unavailable.');
     const stars={actor:null,clear(){if(this.actor){this.actor.destroy();this.actor=null;}}};
-    const clickId=clickEffect ? gesture.connect('recognize',()=>{
+    if (clickEffect) gesture.connectObject('recognize',()=>{
         const active=content.get_children().filter(a=>a._dot&&!a.destroying)
             .sort((a,b)=>b.expansion-a.expansion)[0];
         if(active)playStarChain(stars,active._dot,COLOR_STOPS);
-    }) : 0;
+    }, content);
     const originals = new Map();
     const started = GLib.get_monotonic_time();
     const tick = () => {
@@ -52,12 +52,21 @@ export function installRgbIndicator({clickEffect = true} = {}) {
     };
     tick();
     const timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 33, tick);
+    let contentDestroyed = false;
+    const destroyId = content.connect('destroy', () => {
+        contentDestroyed = true;
+        GLib.Source.remove(timer);
+        originals.clear();
+    });
     let running = true;
     return () => {
         if (!running) return;
         running = false;
-        GLib.Source.remove(timer);
-        if(clickId)gesture.disconnect(clickId);
+        if (!contentDestroyed) {
+            content.disconnect(destroyId);
+            GLib.Source.remove(timer);
+            if (clickEffect) gesture.disconnectObject(content);
+        }
         stars.clear();
         for (const [dot, style] of originals) {
             // A workspace may have been removed while the extension was active.

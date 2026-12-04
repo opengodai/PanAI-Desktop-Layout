@@ -12,7 +12,11 @@ class Actor {
     get_children() {return [...this.children];}
     connect(name, fn) {const id=Symbol(name); this.signals.set(id,{name,fn}); return id;}
     disconnect(id) {assert(this.signals.delete(id));}
-    emit(name) {for (const v of [...this.signals.values()]) if(v.name===name) v.fn();}
+    connectObject(name, fn, owner) {
+        const id = this.connect(name, fn);
+        owner.connect('destroy', () => this.signals.delete(id));
+    }
+    emit(name, ...args) {for (const v of [...this.signals.values()]) if(v.name===name) v.fn(this, ...args);}
     has_style_class_name(c) {return this.classes.has(c);}
     add_style_class_name(c) {this.classes.add(c);}
     remove_style_class_name(c) {this.classes.delete(c);}
@@ -33,12 +37,23 @@ const manager=new Actor(); let idle;
 let centerCleanupCount=0;
 const context={playBaguaRipple:function(){this._clearRings();for(let i=0;i<9;i++){const ring=new Actor({style:`border-color: #00000${i}`});ring.ease({onComplete:()=>{this._rings.delete(ring);ring.destroy();}});this._rings.add(ring);}},installRgbIndicator:()=>()=>{},installButtonAlignment:()=>()=>{},installScreenCenter:()=>()=>{centerCleanupCount++;},Main:{panel:{statusArea:{dateMenu:{container:clock},activities:{container:activities}},_leftBox:left,_centerBox:center},layoutManager:layout,extensionManager:manager,sessionMode:new Actor()},
     GLib:{PRIORITY_DEFAULT_IDLE:0,SOURCE_REMOVE:false,idle_add:(_p,fn)=>{idle=fn;return 1;},Source:{remove:()=>{idle=null;}}},
-    St:{Widget:Actor},Clutter:{AnimationMode:{EASE_OUT_QUAD:1}},Extension:class {}};
+    St:{Widget:Actor},Clutter:{Actor,AnimationMode:{EASE_OUT_QUAD:1}},Extension:class {}};
 vm.createContext(context);
 const code=fs.readFileSync('extension/extension.js','utf8').replace(/^import .*;\n/gm,'').replace('export default class PanAIDesktopLayout','globalThis.PanAIDesktopLayout = class PanAIDesktopLayout');
 vm.runInContext(code,context);
 const extension=new context.PanAIDesktopLayout();
 extension.enable(); idle();
+const previewMenu = new Actor({sourceActor: {_windowPreviews() {}}});
+group.emit('child-added', new Actor({_delegate: previewMenu}));
+const section = {_parent: previewMenu};
+const preview = new Actor({_window: {}, _parent: section});
+section._activeMenuItem = previewMenu._activeMenuItem = preview;
+previewMenu.emit('active-changed', preview);
+previewMenu.emit('active-changed', preview);
+assert.equal(preview.signals.size, 1);
+preview.destroy();
+assert.equal(section._activeMenuItem, null);
+assert.equal(previewMenu._activeMenuItem, null);
 assert.equal(clock.parent,left); assert.equal(left.children[0],clock); assert.equal(activities.parent,center);
 // A session/layout rebuild must not leave the native order behind.
 left.remove_child(clock); center.remove_child(activities);

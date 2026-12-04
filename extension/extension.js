@@ -9,6 +9,34 @@ import Clutter from 'gi://Clutter';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+function watchDockPreviews(group, lifetime) {
+    const menus = new WeakSet();
+    const previews = new WeakSet();
+    const watchPreview = (_menu, item) => {
+        if (!item?._window || previews.has(item))
+            return;
+        previews.add(item);
+        item.connectObject('destroy', () => {
+            // Shell clears the immediate menu, but an enclosing section or
+            // popup can still refer to this item when focus moves again.
+            for (let menu = item._parent; menu; menu = menu._parent) {
+                if (menu._activeMenuItem === item)
+                    menu._activeMenuItem = null;
+            }
+        }, lifetime);
+    };
+    const watchMenu = actor => {
+        const menu = actor._delegate;
+        if (typeof menu?.sourceActor?._windowPreviews !== 'function' || menus.has(menu))
+            return;
+        menus.add(menu);
+        menu.connectObject('active-changed', watchPreview, lifetime);
+        watchPreview(menu, menu._activeMenuItem);
+    };
+    group.connectObject('child-added', (_group, actor) => watchMenu(actor), lifetime);
+    group.get_children().forEach(watchMenu);
+}
+
 export default class PanAIDesktopLayout extends Extension {
     enable() {
         this._buttons = new Map();
@@ -25,6 +53,8 @@ export default class PanAIDesktopLayout extends Extension {
         this._activitiesParent.remove_child(this._activities);
         Main.panel._centerBox.add_child(this._activities);
         this._rgbIndicatorCleanup = installRgbIndicator();
+        this._previewLifetime = new Clutter.Actor();
+        watchDockPreviews(Main.layoutManager.uiGroup, this._previewLifetime);
         this._extensionsId = Main.extensionManager.connect('extension-state-changed',
             () => this._queueBind());
         this._monitorsId = Main.layoutManager.connect('monitors-changed',
@@ -89,6 +119,8 @@ export default class PanAIDesktopLayout extends Extension {
     }
 
     disable() {
+        this._previewLifetime?.destroy();
+        this._previewLifetime = null;
         this._rgbIndicatorCleanup?.();
         this._rgbIndicatorCleanup = null;
         for (const cleanup of this._adaptiveDashes.values()) cleanup();
